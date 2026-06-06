@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Centered Folder Base in Safe 66dp center zone -->
+    <path
+        android:fillColor="#00FF87"
+        android:pathData="M24,30 C24,27.8 25.8,26 28,26 L46,26 C48.2,26 50,27.8 50,30 L54,34 L80,34 C82.2,34 84,35.8 84,38 L84,76 C84,78.2 82.2,80 80,80 L28,80 C25.8,80 24,78.2 24,76 Z" />
+        
+    <!-- Dark Inner Pocket flap -->
+    <path
+        android:fillColor="#14141A"
+        android:pathData="M28,38 L80,38 L80,74 C80,75.1 79.1,76 78,76 L30,76 C28.9,76 28,75.1 28,74 Z" />
+
+    <!-- Three glowing diagonal 'Claw' stripes in the flap -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M44,46 L48,46 L42,68 L38,68 Z" />
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M54,46 L58,46 L52,68 L48,68 Z" />
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M64,46 L68,46 L62,68 L58,68 Z" />
+</vector>

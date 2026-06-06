@@ -1,0 +1,6 @@
+{
+  "name": "ClawFiles",
+  "description": "AI-powered storage manager that understands your files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
