@@ -47,13 +47,8 @@ class MainViewModel : ViewModel() {
     private val apiHistory = mutableListOf<Content>()
 
     init {
-        // Initialize with a welcome prompt status from ClawFiles
-        _chatMessages.value = listOf(
-            ChatMessage(
-                text = "Welcome to ClawFiles! I have analyzed your storage index.\n\nYou can ask me complex questions like:\n• \"show me files larger than 100MB\"\n• \"find duplicate screenshots\"\n• \"organize my downloads\"\n\nWhat can I clean for you today?",
-                sender = "AI"
-            )
-        )
+        // Initialize as empty for minimalist ChatGPT landing page
+        _chatMessages.value = emptyList()
     }
 
     fun setPermissionGranted(context: Context, granted: Boolean) {
@@ -177,5 +172,10 @@ class MainViewModel : ViewModel() {
                 sender = "AI"
             )
         }
+    }
+
+    fun resetChat() {
+        _chatMessages.value = emptyList()
+        apiHistory.clear()
     }
 }

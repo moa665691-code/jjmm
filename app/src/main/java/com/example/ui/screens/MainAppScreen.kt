@@ -154,31 +154,21 @@ fun MainAppScreen(
                 ) { targetTab ->
                     when (targetTab) {
                         0 -> HomeScreenContent(
+                            viewModel = viewModel,
                             stats = stats!!,
                             isScanning = isScanning,
-                            onAIQueryTriggered = { query ->
-                                viewModel.sendChatMessage(query)
-                                selectedTab = 1
-                            },
-                            onSearchBoxTapped = {
-                                selectedTab = 1
-                            },
                             onRefreshTriggered = {
                                 viewModel.triggerScan(context)
                             }
                         )
-                        1 -> AIChatScreenContent(
-                            viewModel = viewModel,
-                            filesContext = stats?.fileItems ?: emptyList()
-                        )
-                        2 -> SearchScreenContent(
+                        1 -> SearchScreenContent(
                             stats = stats!!,
                             onFileClicked = { file ->
                                 Toast.makeText(context, "${file.name} - ${file.sizeFormatted}", Toast.LENGTH_SHORT).show()
                             },
                             onAIQueryTriggered = { query ->
                                 viewModel.sendChatMessage(query)
-                                selectedTab = 1
+                                selectedTab = 0
                             }
                         )
                     }
@@ -375,57 +365,200 @@ fun PermissionRequestScreen(
 }
 
 // -------------------------------------------------------------
-// 2. Home Screen Content Layout (Exact Mik. Style UI Specs)
+// 2. ChatGPT-Style Unified Home & AI Search Layout
 // -------------------------------------------------------------
 @Composable
-fun HomeScreenContent(
+fun TopImageShowcaseAnimation(
     stats: StorageStatistics,
-    isScanning: Boolean,
-    onAIQueryTriggered: (String) -> Unit,
-    onSearchBoxTapped: () -> Unit,
-    onRefreshTriggered: () -> Unit
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(DarkBg)
+    var currentPage by remember { mutableIntStateOf(0) }
+    
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(3500)
+            currentPage = (currentPage + 1) % 3
+        }
+    }
+    
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(180.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .shadow(12.dp, RoundedCornerShape(24.dp), spotColor = CyberTeal.copy(alpha = 0.3f))
+            .background(SurfaceDark, RoundedCornerShape(24.dp))
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    colors = when (currentPage) {
+                        0 -> listOf(CyberPink.copy(alpha = 0.8f), Color.Transparent)
+                        1 -> listOf(CyberGreen.copy(alpha = 0.8f), Color.Transparent)
+                        else -> listOf(CyberTeal.copy(alpha = 0.8f), Color.Transparent)
+                    }
+                ),
+                RoundedCornerShape(24.dp)
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        // Simple top bar layout
-        HomeScreenHeader(onRefreshTriggered, isScanning)
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .weight(1f)
-                .testTag("home_content_scroll"),
-            contentPadding = PaddingValues(bottom = 32.dp)
-        ) {
-            item {
-                HomeScreenHeroBanner()
-            }
-
-            item {
-                CentralAISearchBar(onSearchBoxTapped)
-            }
-
-            item {
-                StatsRowSection(stats, onAIQueryTriggered)
-            }
-
-            item {
-                RecentSectionHeader()
-            }
-
-            // Categories list mapped onto our scrolling frame
-            item {
-                CategoryGridSection(stats, onAIQueryTriggered)
+        AnimatedContent(
+            targetState = currentPage,
+            transitionSpec = {
+                (fadeIn(animationSpec = tween(600, easing = EaseInOut)) + scaleIn(initialScale = 0.95f, animationSpec = tween(600))) togetherWith
+                (fadeOut(animationSpec = tween(500, easing = EaseInOut)) + scaleOut(targetScale = 1.05f, animationSpec = tween(500)))
+            },
+            label = "showcaseSlide"
+        ) { page ->
+            when (page) {
+                0 -> ShowcaseSlideItem(
+                    title = "Media & Screenshots",
+                    subtitle = "Automated visual duplicate analyzer",
+                    accentColor = CyberPink,
+                    icon = Icons.Default.Image,
+                    infoText = "Identify duplicates wasting memory",
+                    glowDotColor = CyberPink
+                )
+                1 -> ShowcaseSlideItem(
+                    title = "Oversized Videos",
+                    subtitle = "Detect files wasting vital storage space",
+                    accentColor = CyberGreen,
+                    icon = Icons.Default.VideoLibrary,
+                    infoText = "Found ${stats.largeFilesCount} files larger than 100MB",
+                    glowDotColor = CyberGreen
+                )
+                2 -> ShowcaseSlideItem(
+                    title = "Document Archives",
+                    subtitle = "Identify junk cache and pdf duplications",
+                    accentColor = CyberTeal,
+                    icon = Icons.Default.Article,
+                    infoText = "Scanning PDF, logs, and caches",
+                    glowDotColor = CyberTeal
+                )
             }
         }
     }
 }
 
 @Composable
-fun HomeScreenHeader(onRefresh: () -> Unit, isScanning: Boolean) {
+fun ShowcaseSlideItem(
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    icon: ImageVector,
+    infoText: String,
+    glowDotColor: Color
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+    ) {
+        val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+        val glowScale by infiniteTransition.animateFloat(
+            initialValue = 0.8f,
+            targetValue = 1.2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1800, easing = EaseInOut),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bubbleGlow"
+        )
+
+        Box(
+            modifier = Modifier
+                .size(100.dp)
+                .align(Alignment.CenterEnd)
+                .graphicsLayer {
+                    scaleX = glowScale
+                    scaleY = glowScale
+                    alpha = 0.15f
+                }
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(glowDotColor, Color.Transparent)
+                    )
+                )
+        )
+
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .background(accentColor, CircleShape)
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp
+                        ),
+                        color = TextPrimary
+                    )
+                }
+                
+                Spacer(modifier = Modifier.height(6.dp))
+                
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                
+                Spacer(modifier = Modifier.height(14.dp))
+                
+                Surface(
+                    color = SurfaceDarkVariant,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(0.5.dp, accentColor.copy(alpha = 0.3f))
+                ) {
+                    Text(
+                        text = infoText,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = accentColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .background(accentColor.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                    .border(1.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeScreenHeader(
+    onRefresh: () -> Unit,
+    isScanning: Boolean,
+    onClearChat: () -> Unit,
+    isChatActive: Boolean
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -447,7 +580,28 @@ fun HomeScreenHeader(onRefresh: () -> Unit, isScanning: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Notification Bell with badge indicator
+            if (isChatActive) {
+                // Elegant restart / trash button to clear conversational states
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(SurfaceDark)
+                        .bounceClick {
+                            onClearChat()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Reset Chat",
+                        tint = CyberTeal,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // Notification / Sync Bell with badge indicator
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -464,7 +618,7 @@ fun HomeScreenHeader(onRefresh: () -> Unit, isScanning: Boolean) {
                     tint = TextPrimary,
                     modifier = Modifier.size(20.dp)
                 )
-                if (!isScanning) {
+                if (!isScanning && !isChatActive) {
                     Box(
                         modifier = Modifier
                             .size(7.dp)
@@ -498,355 +652,255 @@ fun HomeScreenHeader(onRefresh: () -> Unit, isScanning: Boolean) {
 }
 
 @Composable
-fun HomeScreenHeroBanner() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp)
-    ) {
-        Text(
-            text = "ClawFiles.",
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-1.5).sp,
-                fontSize = 38.sp
-            ),
-            color = TextPrimary
-        )
-        
-        Spacer(modifier = Modifier.height(4.dp))
-        
-        Text(
-            text = "Your storage understands itself.",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontWeight = FontWeight.Normal,
-                fontSize = 19.sp,
-                letterSpacing = 0.2.sp
-            ),
-            color = TextSecondary
-        )
-        
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Breadth indicator row
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Pulsing Green dot simulation
-            val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-            val alpha by infiniteTransition.animateFloat(
-                initialValue = 0.4f,
-                targetValue = 1.0f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(1200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "breath"
-            )
-
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .graphicsLayer { this.alpha = alpha }
-                    .background(CyberGreen, CircleShape)
-            )
-
-            Text(
-                text = "Last analyzed 3 minutes ago",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.1.sp
-                ),
-                color = TextSecondary
-            )
-        }
-    }
-}
-
-@Composable
-fun CentralAISearchBar(onSearchBoxTapped: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 16.dp)
-            .bounceClick { onSearchBoxTapped() }
-            .shadow(6.dp, RoundedCornerShape(22.dp), spotColor = CyberTeal)
-            .background(SurfaceDark, RoundedCornerShape(22.dp))
-            .border(1.dp, Brush.linearGradient(listOf(CyberTeal, Color.Transparent)), RoundedCornerShape(22.dp))
-            .padding(horizontal = 20.dp, vertical = 18.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = "Search",
-                tint = CyberTeal,
-                modifier = Modifier.size(24.dp)
-            )
-            
-            Text(
-                text = "Ask AI anything about your files...",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.Normal,
-                    fontFamily = FontFamily.SansSerif
-                ),
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-fun StatsRowSection(
+fun HomeScreenContent(
+    viewModel: MainViewModel,
     stats: StorageStatistics,
-    onAIQueryTriggered: (String) -> Unit
+    isScanning: Boolean,
+    onRefreshTriggered: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Column 1: X Large Files
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .bounceClick { onAIQueryTriggered("show large files") }
-                .background(SurfaceDark, RoundedCornerShape(16.dp))
-                .padding(14.dp)
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "${stats.largeFilesCount}",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = CyberGreen
-                )
-                Text(
-                    text = "Large Files",
-                    fontSize = 11.sp,
-                    color = TextSecondary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Go",
-                    tint = TextMuted,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
+    val chatMessages by viewModel.chatMessages.collectAsState()
+    val isThinking by viewModel.isThinking.collectAsState()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var textInput by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
 
-        // Column 2: Y GB Recoverable
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .bounceClick { onAIQueryTriggered("find recoverable files") }
-                .background(SurfaceDark, RoundedCornerShape(16.dp))
-                .padding(14.dp)
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = stats.duplicatesTotalSizeFormatted,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = CyberTeal
-                )
-                Text(
-                    text = "Recoverable",
-                    fontSize = 11.sp,
-                    color = TextSecondary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Go",
-                    tint = TextMuted,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-
-        // Column 3: Z Duplicates
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .bounceClick { onAIQueryTriggered("find duplicate files") }
-                .background(SurfaceDark, RoundedCornerShape(16.dp))
-                .padding(14.dp)
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "${stats.duplicatesCount}",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = CyberOrange
-                )
-                Text(
-                    text = "Duplicates",
-                    fontSize = 11.sp,
-                    color = TextSecondary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Go",
-                    tint = TextMuted,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+    // Auto-scroll on new message
+    LaunchedEffect(chatMessages.size, isThinking) {
+        if (chatMessages.isNotEmpty()) {
+            listState.animateScrollToItem(chatMessages.lastIndex)
         }
     }
-}
 
-@Composable
-fun RecentSectionHeader() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Recent Categories",
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.2.sp
-            ),
-            color = TextPrimary
-        )
-
-        Text(
-            text = "View all",
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.1.sp
-            ),
-            color = CyberTeal,
-            modifier = Modifier.bounceClick { /* No-op, visual only */ }
-        )
-    }
-}
-
-@Composable
-fun CategoryGridSection(
-    stats: StorageStatistics,
-    onCategoryTapped: (String) -> Unit
-) {
-    // Generate actual category sizes
-    val fileItems = stats.fileItems
-    val videosList = fileItems.filter { it.category == "Videos" }
-    val downloadsList = fileItems.filter { it.category == "Downloads" }
-    val screenshotsList = fileItems.filter { it.category == "Screenshots" }
-    val documentsList = fileItems.filter { it.category == "Documents" }
-    val othersList = fileItems.filter { it.category == "Others" }
-
-    val categories = listOf(
-        CategoryUIData("Videos", videosList.size, videosList.sumOf { it.size }, Icons.Default.VideoLibrary, CyberGreen),
-        CategoryUIData("Downloads", downloadsList.size, downloadsList.sumOf { it.size }, Icons.Default.InsertDriveFile, CyberTeal),
-        CategoryUIData("Screenshots", screenshotsList.size, screenshotsList.sumOf { it.size }, Icons.Default.Image, CyberPink),
-        CategoryUIData("Documents", documentsList.size, documentsList.sumOf { it.size }, Icons.Default.Description, CyberOrange),
-        CategoryUIData("Others", othersList.size, othersList.sumOf { it.size }, Icons.Default.Folder, TextSecondary)
-    )
+    val isChatActive = chatMessages.isNotEmpty()
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .fillMaxSize()
+            .background(DarkBg)
     ) {
-        categories.forEachIndexed { index, category ->
-            // Format category bytes nicely
-            val formattedSize = getFormattedBytes(category.size)
-            
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .bounceClick { onCategoryTapped("show me my ${category.name.lowercase()}") }
-                    .background(SurfaceDark, RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .background(category.tint.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = category.icon,
-                            contentDescription = category.name,
-                            tint = category.tint,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+        HomeScreenHeader(
+            onRefresh = onRefreshTriggered,
+            isScanning = isScanning,
+            onClearChat = { viewModel.resetChat() },
+            isChatActive = isChatActive
+        )
 
-                    Column {
-                        Text(
-                            text = category.name,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = "${category.count} files",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
-                    }
-                }
+        if (isThinking) {
+            LaserScannerAnimation()
+        } else {
+            HorizontalDivider(color = SurfaceDarkVariant, thickness = 1.dp)
+        }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            if (!isChatActive) {
+                // ChatGPT clean minimalist layout landing screen
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(DarkBg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Top
                 ) {
-                    Text(
-                        text = formattedSize,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                        color = TextPrimary
-                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Rotating visual file image showcase animation
+                    TopImageShowcaseAnimation(stats = stats)
+
+                    Spacer(modifier = Modifier.height(28.dp))
+
+                    // ChatGPT style minimal logo header
                     Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = "Details",
-                        tint = TextMuted,
-                        modifier = Modifier.size(18.dp)
+                        imageVector = Icons.Default.SmartToy,
+                        contentDescription = "Search Claw",
+                        tint = CyberTeal,
+                        modifier = Modifier
+                            .size(54.dp)
+                            .shadow(24.dp, shape = CircleShape, spotColor = CyberTeal)
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = "How can I filter your files?",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 22.sp
+                        ),
+                        color = TextPrimary,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = "Ask Claw anything about storage space, large videos or duplicates.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 40.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(32.dp))
+
+                    // Minimal custom grid/chips of ChatGPT suggestions
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val prompts = listOf(
+                            "🔍 Scan and find duplicates",
+                            "📦 Show large files over 100MB",
+                            "🖼️ List screenshots",
+                            "📁 Analyze downloads folder"
+                        )
+
+                        prompts.forEach { pText ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .bounceClick {
+                                        val actualQuery = when (pText) {
+                                            "🔍 Scan and find duplicates" -> "find duplicate files"
+                                            "📦 Show large files over 100MB" -> "show large files"
+                                            "🖼️ List screenshots" -> "show screenshots"
+                                            else -> "show downloads folder"
+                                        }
+                                        viewModel.sendChatMessage(actualQuery)
+                                    }
+                                    .background(SurfaceDark, RoundedCornerShape(16.dp))
+                                    .border(0.5.dp, SurfaceDarkVariant, RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = pText,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.2.sp
+                                    ),
+                                    color = TextPrimary
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ArrowForward,
+                                    contentDescription = "Run",
+                                    tint = CyberTeal,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
                 }
+            } else {
+                // The active Chat Screen view directly hosted here
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("chat_messages_scroller"),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    itemsIndexed(chatMessages) { idx, msg ->
+                        StaggeredSlideUpEffect {
+                            ChatMessageBubble(
+                                message = msg,
+                                onDeleteTriggered = { fileIds ->
+                                    viewModel.deleteFiles(context, fileIds)
+                                }
+                            )
+                        }
+                    }
+
+                    if (isThinking) {
+                        item {
+                            AIThinkingBubble()
+                        }
+                    }
+                }
+            }
+        }
+
+        // ChatGPT style minimalist keyboard input bar (always sticky at bottom of Assistant!)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .navigationBarsPadding(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = textInput,
+                onValueChange = { textInput = it },
+                placeholder = {
+                    Text(
+                        "Search or ask Claw something...",
+                        color = TextSecondary,
+                        fontSize = 14.sp
+                    )
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("chat_input_field"),
+                shape = RoundedCornerShape(24.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CyberTeal,
+                    unfocusedBorderColor = SurfaceDarkVariant,
+                    focusedContainerColor = SurfaceDark,
+                    unfocusedContainerColor = SurfaceDark,
+                    focusedTextColor = TextPrimary,
+                    unfocusedTextColor = TextPrimary
+                ),
+                maxLines = 3,
+                trailingIcon = {
+                    if (textInput.isNotEmpty()) {
+                        IconButton(
+                            onClick = { textInput = "" }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Clear",
+                                tint = TextSecondary
+                            )
+                        }
+                    }
+                }
+            )
+
+            FloatingActionButton(
+                onClick = {
+                    if (textInput.trim().isNotEmpty()) {
+                        val toSend = textInput
+                        textInput = ""
+                        viewModel.sendChatMessage(toSend)
+                    }
+                },
+                containerColor = CyberTeal,
+                contentColor = Color.Black,
+                shape = CircleShape,
+                modifier = Modifier
+                    .size(48.dp)
+                    .bounceClick()
+                    .testTag("chat_send_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Send,
+                    contentDescription = "Send",
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
 }
-
-private fun getFormattedBytes(size: Long): String {
-    if (size <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB")
-    val digitGroups = (Math.log10(size.toDouble()) / Math.log10(1024.0)).toInt().coerceAtMost(3)
-    return String.format(Locale.ROOT, "%.1f %s", size / Math.pow(1024.0, digitGroups.toDouble()), units[digitGroups])
-}
-
-data class CategoryUIData(
-    val name: String,
-    val count: Int,
-    val size: Long,
-    val icon: ImageVector,
-    val tint: Color
-)
 
 // -------------------------------------------------------------
 // 3. Full-Screen AI Chat Screen Portals
@@ -1706,34 +1760,19 @@ fun BottomNavigationBar(
         NavigationBarItem(
             selected = selectedTab == 0,
             onClick = { onTabSelected(0) },
-            icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-            label = { Text("Gallery") },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CyberGreen,
-                selectedTextColor = CyberGreen,
-                indicatorColor = CyberGreen.copy(alpha = 0.12f),
-                unselectedIconColor = TextSecondary,
-                unselectedTextColor = TextSecondary
-            )
-        )
-
-        NavigationBarItem(
-            selected = selectedTab == 1,
-            onClick = { onTabSelected(1) },
             icon = {
                 Box {
-                    Icon(Icons.Default.SmartToy, contentDescription = "AI Chat")
-                    // Small glowing dot overlay indicating robot active AI status
+                    Icon(Icons.Default.SmartToy, contentDescription = "Assistant")
                     Box(
                         modifier = Modifier
                             .size(6.dp)
-                            .background(CyberGreen, CircleShape)
+                            .background(CyberTeal, CircleShape)
                             .align(Alignment.TopEnd)
                             .offset(x = 2.dp, y = (-2).dp)
                     )
                 }
             },
-            label = { Text("AI Chat") },
+            label = { Text("Assistant") },
             colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = CyberTeal,
                 selectedTextColor = CyberTeal,
@@ -1744,17 +1783,24 @@ fun BottomNavigationBar(
         )
 
         NavigationBarItem(
-            selected = selectedTab == 2,
-            onClick = { onTabSelected(2) },
-            icon = { Icon(Icons.Default.Folder, contentDescription = "Browser") },
-            label = { Text("Search") },
+            selected = selectedTab == 1,
+            onClick = { onTabSelected(1) },
+            icon = { Icon(Icons.Default.Folder, contentDescription = "Browse") },
+            label = { Text("Browse") },
             colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CyberOrange,
-                selectedTextColor = CyberOrange,
-                indicatorColor = CyberOrange.copy(alpha = 0.12f),
+                selectedIconColor = CyberGreen,
+                selectedTextColor = CyberGreen,
+                indicatorColor = CyberGreen.copy(alpha = 0.12f),
                 unselectedIconColor = TextSecondary,
                 unselectedTextColor = TextSecondary
             )
         )
     }
+}
+
+private fun getFormattedBytes(size: Long): String {
+    if (size <= 0) return "0 B"
+    val units = arrayOf("B", "KB", "MB", "GB")
+    val digitGroups = (Math.log10(size.toDouble()) / Math.log10(1024.0)).toInt().coerceAtMost(3)
+    return String.format(Locale.ROOT, "%.1f %s", size / Math.pow(1024.0, digitGroups.toDouble()), units[digitGroups])
 }
