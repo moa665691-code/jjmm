@@ -8,11 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -651,6 +647,421 @@ fun HomeScreenHeader(
     }
 }
 
+// -------------------------------------------------------------
+// Storage Dashboard helper & UI custom elements based on mock
+// -------------------------------------------------------------
+
+fun getFormattedSizeByCategory(stats: StorageStatistics, category: String): String {
+    val sizeBytes = stats.fileItems.filter { it.category == category }.sumOf { it.size }
+    if (sizeBytes <= 0) return "0 MB"
+    val gbValue = sizeBytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
+    return if (gbValue >= 0.1) {
+        String.format(Locale.ROOT, "%.1f GB", gbValue)
+    } else {
+        val mbValue = sizeBytes.toDouble() / (1024.0 * 1024.0)
+        String.format(Locale.ROOT, "%.0f MB", mbValue)
+    }
+}
+
+@Composable
+fun StorageCalorieArc(
+    stats: StorageStatistics,
+    modifier: Modifier = Modifier
+) {
+    val usedPercentage = stats.usedSpacePercentage // e.g., 0.35f
+    
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Box(
+            modifier = Modifier
+                .size(240.dp, 160.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val numSegments = 9 // 9 segments like the calorie arc mockup
+                val gapAngle = 4f
+                val totalGapSweep = (numSegments - 1) * gapAngle
+                val totalArcSweep = 180f - totalGapSweep
+                val segmentSweep = totalArcSweep / numSegments
+                
+                val strokeWidth = 26f
+                val radiusX = size.width / 2f - strokeWidth
+                val radiusY = size.height - strokeWidth * 2
+                val arcSize = androidx.compose.ui.geometry.Size(radiusX * 2, radiusY * 2)
+                val topLeftOffset = Offset(strokeWidth, strokeWidth * 2)
+                
+                for (i in 0 until numSegments) {
+                    val startAngle = 180f + i * (segmentSweep + gapAngle)
+                    
+                    // Highlight the segment if it's within the used storage space ratio
+                    val segmentFractionEnd = (i + 1).toFloat() / numSegments.toFloat()
+                    val isActive = usedPercentage >= (segmentFractionEnd - 0.05f)
+                    
+                    val color = if (isActive) CoralOrange else WarmGrayCard
+                    
+                    drawArc(
+                        color = color,
+                        startAngle = startAngle,
+                        sweepAngle = segmentSweep,
+                        useCenter = false,
+                        topLeft = topLeftOffset,
+                        size = arcSize,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = strokeWidth,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                    )
+                }
+            }
+            
+            // Text values nested inside the semi-circular arc
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.offset(y = 20.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.OfflineBolt,
+                    contentDescription = null,
+                    tint = CoralOrange,
+                    modifier = Modifier.size(24.dp)
+                )
+                
+                Spacer(modifier = Modifier.height(4.dp))
+                
+                Text(
+                    text = stats.usedSpaceFormatted,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Black,
+                        fontSize = 28.sp,
+                        fontFamily = FontFamily.SansSerif,
+                        letterSpacing = (-1).sp
+                    ),
+                    color = CharcoalText
+                )
+                
+                Text(
+                    text = "Goal ${stats.totalSpaceFormatted}",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = WarmGrayText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CategoryStorageCard(
+    category: String,
+    title: String,
+    icon: ImageVector,
+    iconBgColor: Color,
+    iconTextColor: Color,
+    fileCount: Int,
+    totalSize: String,
+    primaryMetrics: String,
+    secondaryMetrics: String,
+    onManageClick: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = PureWhite),
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .border(1.dp, WarmGrayCard, RoundedCornerShape(24.dp))
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(iconBgColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = title,
+                            tint = iconTextColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    
+                    Column {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                fontFamily = FontFamily.SansSerif
+                            ),
+                            color = CharcoalText
+                        )
+                        Text(
+                            text = "$fileCount files identified",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = WarmGrayText
+                        )
+                    }
+                }
+                
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = totalSize,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Black,
+                            fontSize = 18.sp,
+                            fontFamily = FontFamily.SansSerif
+                        ),
+                        color = CharcoalText
+                    )
+                    
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(WarmCreamBg)
+                            .clickable { onManageClick() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowForward,
+                            contentDescription = "Manage",
+                            tint = CharcoalText,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = WarmCreamBg, thickness = 1.dp)
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = "Oversized Area",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = WarmGrayText
+                    )
+                    Text(
+                        text = primaryMetrics,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = CharcoalText
+                    )
+                }
+                
+                Column {
+                    Text(
+                        text = "Redundancy Size",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = WarmGrayText
+                    )
+                    Text(
+                        text = secondaryMetrics,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = CharcoalText
+                    )
+                }
+                
+                Column {
+                    Text(
+                        text = "Analysis Health",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = WarmGrayText
+                    )
+                    Text(
+                        text = if (fileCount > 5) "Warning" else "Nominal",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = if (fileCount > 5) CoralOrange else CategoryGreenText
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ClaudeChatEntryCard(
+    textInput: String,
+    onTextInputChange: (String) -> Unit,
+    onSubmitQuery: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = PureWhite),
+        shape = RoundedCornerShape(26.dp),
+        border = BorderStroke(1.5.dp, WarmGrayCard),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(CoralOrangeMuted),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "Claude Assist",
+                        tint = CoralOrange,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Text(
+                    text = "Ask Claude Assistant",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Black,
+                        fontSize = 16.sp,
+                        fontFamily = FontFamily.SansSerif
+                    ),
+                    color = CharcoalText
+                )
+            }
+            
+            // Rich Claude style text area with inline Send vector
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(WarmCreamBg, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    BasicTextFieldAlt(
+                        value = textInput,
+                        onValueChange = onTextInputChange,
+                        placeholder = "Analyze downloads folder or find large archives...",
+                        modifier = Modifier.weight(1f)
+                    )
+                    
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(CoralOrange)
+                            .clickable {
+                                if (textInput.trim().isNotEmpty()) {
+                                    onSubmitQuery(textInput)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowUpward,
+                            contentDescription = "Send",
+                            tint = PureWhite,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(2.dp))
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            Text(
+                text = "Tap custom filter badges below to run instantly:",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = WarmGrayText,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+            
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                listOf(
+                    "🔍 Find Duplicates" to "find duplicate files",
+                    "📦 Oversized Archives" to "show large files",
+                    "🖼️ Screen Captures" to "show screenshots"
+                ).forEach { (label, query) ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(WarmGrayCard)
+                            .clickable { onSubmitQuery(query) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = CharcoalText
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BasicTextFieldAlt(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder, color = WarmGrayText, fontSize = 13.sp) },
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedTextColor = CharcoalText,
+            unfocusedTextColor = CharcoalText
+        ),
+        singleLine = true,
+        modifier = modifier
+    )
+}
+
 @Composable
 fun HomeScreenContent(
     viewModel: MainViewModel,
@@ -677,7 +1088,7 @@ fun HomeScreenContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkBg)
+            .background(WarmCreamBg)
     ) {
         HomeScreenHeader(
             onRefresh = onRefreshTriggered,
@@ -688,8 +1099,6 @@ fun HomeScreenContent(
 
         if (isThinking) {
             LaserScannerAnimation()
-        } else {
-            HorizontalDivider(color = SurfaceDarkVariant, thickness = 1.dp)
         }
 
         Box(
@@ -698,109 +1107,149 @@ fun HomeScreenContent(
                 .weight(1f)
         ) {
             if (!isChatActive) {
-                // ChatGPT clean minimalist layout landing screen
+                // Mock-inspired landing screen with Arc Storage and Category Cards
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(DarkBg),
+                        .background(WarmCreamBg)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Top
                 ) {
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Rotating visual file image showcase animation
-                    TopImageShowcaseAnimation(stats = stats)
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    // ChatGPT style minimal logo header
-                    Icon(
-                        imageVector = Icons.Default.SmartToy,
-                        contentDescription = "Search Claw",
-                        tint = CyberTeal,
-                        modifier = Modifier
-                            .size(54.dp)
-                            .shadow(24.dp, shape = CircleShape, spotColor = CyberTeal)
+                    Text(
+                        text = "Dashboard Plan",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp,
+                            fontFamily = FontFamily.SansSerif
+                        ),
+                        color = CharcoalText,
+                        modifier = Modifier.align(Alignment.Start)
                     )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // 1. Calorie-arc styled storage indicator
+                    StorageCalorieArc(stats = stats)
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    Text(
-                        text = "How can I filter your files?",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = FontFamily.SansSerif,
-                            fontSize = 22.sp
-                        ),
-                        color = TextPrimary,
-                        textAlign = TextAlign.Center
+                    // 2. Interactive action bar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(WarmGrayCard)
+                            .clickable { onRefreshTriggered() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add",
+                                tint = CharcoalText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Trigger Disk Sweep Analysis",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = CharcoalText
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // 3. Claude AI Chat Card (Requested feature)
+                    ClaudeChatEntryCard(
+                        textInput = textInput,
+                        onTextInputChange = { textInput = it },
+                        onSubmitQuery = { query ->
+                            if (query.trim().isNotEmpty()) {
+                                val toSend = query
+                                textInput = ""
+                                viewModel.sendChatMessage(toSend)
+                            }
+                        }
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
 
+                    // 4. Categories Cards List (Breakfast/Lunch calorie style)
                     Text(
-                        text = "Ask Claw anything about storage space, large videos or duplicates.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 40.dp)
+                        text = "Calorie & Space Breakdowns",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp,
+                            fontFamily = FontFamily.SansSerif
+                        ),
+                        color = CharcoalText,
+                        modifier = Modifier.align(Alignment.Start)
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Category Card: Videos
+                    CategoryStorageCard(
+                        category = "Videos",
+                        title = "Video Archives",
+                        icon = Icons.Default.VideoLibrary,
+                        iconBgColor = CategoryGreenBg,
+                        iconTextColor = CategoryGreenText,
+                        fileCount = stats.fileItems.filter { it.category == "Videos" }.size,
+                        totalSize = getFormattedSizeByCategory(stats, "Videos"),
+                        primaryMetrics = getFormattedSizeByCategory(stats, "Videos"),
+                        secondaryMetrics = "0 MB",
+                        onManageClick = {
+                            viewModel.sendChatMessage("show videos")
+                        }
+                    )
+
+                    // Category Card: Screenshots
+                    CategoryStorageCard(
+                        category = "Screenshots",
+                        title = "Screenshot Captures",
+                        icon = Icons.Default.Image,
+                        iconBgColor = CategoryOrangeBg,
+                        iconTextColor = CategoryOrangeText,
+                        fileCount = stats.fileItems.filter { it.category == "Screenshots" }.size,
+                        totalSize = getFormattedSizeByCategory(stats, "Screenshots"),
+                        primaryMetrics = "0 MB",
+                        secondaryMetrics = stats.duplicatesTotalSizeFormatted,
+                        onManageClick = {
+                            viewModel.sendChatMessage("show screenshots")
+                        }
+                    )
+
+                    // Category Card: Document Archives
+                    CategoryStorageCard(
+                        category = "Documents",
+                        title = "Documents & Downloads",
+                        icon = Icons.Default.Description,
+                        iconBgColor = CategoryPurpleBg,
+                        iconTextColor = CategoryPurpleText,
+                        fileCount = stats.fileItems.filter { it.category == "Documents" || it.category == "Downloads" }.size,
+                        totalSize = getFormattedSizeByCategory(stats, "Documents"),
+                        primaryMetrics = getFormattedSizeByCategory(stats, "Documents"),
+                        secondaryMetrics = stats.duplicatesTotalSizeFormatted,
+                        onManageClick = {
+                            viewModel.sendChatMessage("show downloads folder")
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(32.dp))
-
-                    // Minimal custom grid/chips of ChatGPT suggestions
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val prompts = listOf(
-                            "🔍 Scan and find duplicates",
-                            "📦 Show large files over 100MB",
-                            "🖼️ List screenshots",
-                            "📁 Analyze downloads folder"
-                        )
-
-                        prompts.forEach { pText ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .bounceClick {
-                                        val actualQuery = when (pText) {
-                                            "🔍 Scan and find duplicates" -> "find duplicate files"
-                                            "📦 Show large files over 100MB" -> "show large files"
-                                            "🖼️ List screenshots" -> "show screenshots"
-                                            else -> "show downloads folder"
-                                        }
-                                        viewModel.sendChatMessage(actualQuery)
-                                    }
-                                    .background(SurfaceDark, RoundedCornerShape(16.dp))
-                                    .border(0.5.dp, SurfaceDarkVariant, RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = pText,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.2.sp
-                                    ),
-                                    color = TextPrimary
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.ArrowForward,
-                                    contentDescription = "Run",
-                                    tint = CyberTeal,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
                 }
             } else {
-                // The active Chat Screen view directly hosted here
+                // Active chat history list view
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -829,74 +1278,76 @@ fun HomeScreenContent(
             }
         }
 
-        // ChatGPT style minimalist keyboard input bar (always sticky at bottom of Assistant!)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .navigationBarsPadding(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = textInput,
-                onValueChange = { textInput = it },
-                placeholder = {
-                    Text(
-                        "Search or ask Claw something...",
-                        color = TextSecondary,
-                        fontSize = 14.sp
-                    )
-                },
+        if (isChatActive) {
+            // Chat prompt entry bar (shown only during active chat, as Homepage has its own gorgeous Claude chat card)
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .testTag("chat_input_field"),
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = CyberTeal,
-                    unfocusedBorderColor = SurfaceDarkVariant,
-                    focusedContainerColor = SurfaceDark,
-                    unfocusedContainerColor = SurfaceDark,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary
-                ),
-                maxLines = 3,
-                trailingIcon = {
-                    if (textInput.isNotEmpty()) {
-                        IconButton(
-                            onClick = { textInput = "" }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Clear",
-                                tint = TextSecondary
-                            )
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .navigationBarsPadding(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = textInput,
+                    onValueChange = { textInput = it },
+                    placeholder = {
+                        Text(
+                            "Search or ask Claw something...",
+                            color = WarmGrayText,
+                            fontSize = 14.sp
+                        )
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("chat_input_field"),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = CoralOrange,
+                        unfocusedBorderColor = WarmGrayCard,
+                        focusedContainerColor = PureWhite,
+                        unfocusedContainerColor = PureWhite,
+                        focusedTextColor = CharcoalText,
+                        unfocusedTextColor = CharcoalText
+                    ),
+                    maxLines = 3,
+                    trailingIcon = {
+                        if (textInput.isNotEmpty()) {
+                            IconButton(
+                                onClick = { textInput = "" }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear",
+                                    tint = WarmGrayText
+                                )
+                            }
                         }
                     }
-                }
-            )
-
-            FloatingActionButton(
-                onClick = {
-                    if (textInput.trim().isNotEmpty()) {
-                        val toSend = textInput
-                        textInput = ""
-                        viewModel.sendChatMessage(toSend)
-                    }
-                },
-                containerColor = CyberTeal,
-                contentColor = Color.Black,
-                shape = CircleShape,
-                modifier = Modifier
-                    .size(48.dp)
-                    .bounceClick()
-                    .testTag("chat_send_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Send,
-                    contentDescription = "Send",
-                    modifier = Modifier.size(18.dp)
                 )
+
+                FloatingActionButton(
+                    onClick = {
+                        if (textInput.trim().isNotEmpty()) {
+                            val toSend = textInput
+                            textInput = ""
+                            viewModel.sendChatMessage(toSend)
+                        }
+                    },
+                    containerColor = CoralOrange,
+                    contentColor = PureWhite,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .bounceClick()
+                        .testTag("chat_send_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Send,
+                        contentDescription = "Send",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -1752,49 +2203,67 @@ fun BottomNavigationBar(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit
 ) {
-    NavigationBar(
-        containerColor = SurfaceDark,
-        tonalElevation = 8.dp,
-        modifier = Modifier.testTag("app_bottom_nav_bar")
+    val context = LocalContext.current
+    Surface(
+        color = DarkEspresso,
+        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 12.dp)
+            .height(72.dp)
+            .testTag("app_bottom_nav_bar")
     ) {
-        NavigationBarItem(
-            selected = selectedTab == 0,
-            onClick = { onTabSelected(0) },
-            icon = {
-                Box {
-                    Icon(Icons.Default.SmartToy, contentDescription = "Assistant")
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .background(CyberTeal, CircleShape)
-                            .align(Alignment.TopEnd)
-                            .offset(x = 2.dp, y = (-2).dp)
-                    )
-                }
-            },
-            label = { Text("Assistant") },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CyberTeal,
-                selectedTextColor = CyberTeal,
-                indicatorColor = CyberTeal.copy(alpha = 0.12f),
-                unselectedIconColor = TextSecondary,
-                unselectedTextColor = TextSecondary
-            )
-        )
-
-        NavigationBarItem(
-            selected = selectedTab == 1,
-            onClick = { onTabSelected(1) },
-            icon = { Icon(Icons.Default.Folder, contentDescription = "Browse") },
-            label = { Text("Browse") },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CyberGreen,
-                selectedTextColor = CyberGreen,
-                indicatorColor = CyberGreen.copy(alpha = 0.12f),
-                unselectedIconColor = TextSecondary,
-                unselectedTextColor = TextSecondary
-            )
-        )
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Tab 0 button: Home/Dashboard
+            IconButton(
+                onClick = { onTabSelected(0) },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Home,
+                    contentDescription = "Dashboard",
+                    tint = if (selectedTab == 0) CoralOrange else WarmGrayText,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            
+            // Hero Center Button: Mockup style scanner squircle trigger!
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(CoralOrange)
+                    .bounceClick {
+                        Toast.makeText(context, "Scanning storage index...", Toast.LENGTH_SHORT).show()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FilterCenterFocus,
+                    contentDescription = "Scan System",
+                    tint = DarkEspresso,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            
+            // Tab 1 button: Browse/Search index
+            IconButton(
+                onClick = { onTabSelected(1) },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Folder,
+                    contentDescription = "Search Center",
+                    tint = if (selectedTab == 1) CoralOrange else WarmGrayText,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
     }
 }
 

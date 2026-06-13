@@ -8,40 +8,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
-    primary = CyberGreen,
-    secondary = CyberTeal,
-    tertiary = CyberOrange,
-    background = DarkBg,
-    surface = SurfaceDark,
-    surfaceVariant = SurfaceDarkVariant,
-    onPrimary = Color.Black,
-    onSecondary = Color.Black,
-    onTertiary = Color.Black,
-    onBackground = TextPrimary,
-    onSurface = TextPrimary,
+    primary = CoralOrange,
+    secondary = CharcoalText,
+    tertiary = CoralOrange,
+    background = WarmCreamBg,
+    surface = PureWhite,
+    surfaceVariant = WarmGrayCard,
+    onPrimary = PureWhite,
+    onSecondary = PureWhite,
+    onTertiary = PureWhite,
+    onBackground = CharcoalText,
+    onSurface = CharcoalText,
     error = AlertRed
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF0F766E), // Teal
-    secondary = Color(0xFF0284C7),
-    tertiary = Color(0xFFD97706),
-    background = Color(0xFFF9FAFB),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFF3F4F6),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF111827),
-    onSurface = Color(0xFF111827),
-    error = Color(0xFFDC2626)
+    primary = CoralOrange,
+    secondary = CharcoalText,
+    tertiary = WarmGrayCard,
+    background = WarmCreamBg,
+    surface = PureWhite,
+    surfaceVariant = WarmGrayCard,
+    onPrimary = PureWhite,
+    onSecondary = PureWhite,
+    onTertiary = CharcoalText,
+    onBackground = CharcoalText,
+    onSurface = CharcoalText,
+    error = AlertRed
 )
 
 @Composable
 fun MyApplicationTheme(
-    darkTheme: Boolean = true, // Force dark theme by default for ClawFiles preview fidelity
+    darkTheme: Boolean = false, // Use our gorgeous warm light cream layout by default
     content: @Composable () -> Unit,
 ) {
+    // Both mapped to our custom WarmCream mockup colors for stunning visual cohesion
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
